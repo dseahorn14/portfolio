@@ -7,10 +7,8 @@ description: "Using NFL Combine measurements to predict first round NFL Draft Se
 format:
   html:
     code-fold: true
-    code-summary: "Show R code"
-execute:
-  warning: false
-  message: false
+    code-summary: "Show the code"
+    code-tools: true
 ---
 
 **Narrative word count:** Replace with a number from 750 to 1,000.
@@ -31,6 +29,12 @@ Our response variable is `first_round`, where 1 indicates that a player was draf
 **Describe and justify a simple course-based baseline regression model. Interpret the result that best establishes the rest of the story, including its direction, magnitude, scale, and uncertainty. Explain one limitation or unresolved pattern that motivates deeper analysis.**
 
 ```{r}
+#| fig-show: hide
+#| results: hide
+#| message: false
+#| warning: false
+
+
 # Load packages and data, document preparation, and fit the baseline.
 library(tidyverse)
 library(car)
@@ -90,24 +94,11 @@ baseline <- glm(
   first_round ~ wt + ht_in + pos + forty + vertical + broad_jump + bench + shuttle + cone, data = model_data, family = binomial
 )
 
-# summary(baseline)
+summary(baseline)
+exp(0.1 * confint(baseline, parm = "forty"))
 ```
-$$
-\text{logit}\left[P(\texttt{first\_round}_i = 1)\right]
-=
-\beta_0
-+ \beta_1 \texttt{wt}_i
-+ \beta_2 \texttt{ht\_in}_i
-+ \beta_3 \texttt{pos}_i
-+ \beta_4 \texttt{forty}_i
-+ \beta_5 \texttt{vertical}_i
-+ \beta_6 \texttt{broad\_jump}_i
-+ \beta_7 \texttt{bench}_i
-+ \beta_8 \texttt{shuttle}_i
-+ \beta_9 \texttt{cone}_i
-$$
 
-We used logistic regression as a simple baseline because the outcome, first-round selection, is binary. The model includes Combine measurements and player position as potential predictors of selection, giving us a broad starting point for evaluating predictive performance before considering shrinkage methods. Holding the other predictors constant, a 0.1-second increase in 40-yard dash time was associated with an estimated 43% decrease in the odds of first-round selection (odds ratio $=0.57$, 95% CI: [add interval]). The model excludes 5,174 players with missing Combine measurements, leaving 3,475 in the analysis. If missing measurements are related to player characteristics or draft prospects, the analyzed players may not represent all players, which could affect the estimates. This motivates checking how missing data and model predictions vary across players.
+We used logistic regression as a simple baseline because the outcome, first-round selection, is binary. The model includes Combine measurements and player position as potential predictors of selection, giving us a broad starting point for evaluating predictive performance before considering shrinkage methods. Holding the other predictors constant, a 0.1-second increase in 40-yard dash time was associated with an estimated 43% decrease in the odds of first-round selection (odds ratio $=0.57$, 95% CI: (0.5, 0.65)). The model excludes 5,174 players with missing Combine measurements, leaving 3,475 in the analysis. If missing measurements are related to player characteristics or draft prospects, the analyzed players may not represent all players, which could affect the estimates. This motivates checking how missing data and model predictions vary across players.
 
 ## Going beyond the baseline
 
@@ -117,57 +108,37 @@ We used logistic regression as a simple baseline because the outcome, first-roun
 
 **Present one method and its most useful evidence.**
 
-AIC Model:
-$$
-\text{logit}\left[P(\texttt{first\_round}_i = 1)\right]
-=
-\beta_0
-+ \beta_1 \texttt{wt}_i
-+ \beta_2 \texttt{pos}_i
-+ \beta_3 \texttt{forty}_i
-+ \beta_4 \texttt{broad\_jump}_i
-+ \beta_5 \texttt{cone}_i
-$$
+We compared the baseline model with models selected using AIC, BIC, and LASSO. For the LASSO-selected refit, the listed predictors were refit using logistic regression.
 
-BIC Model:
-$$
-\text{logit}\left[P(\texttt{first\_round}_i = 1)\right]
-=
-\beta_0
-+ \beta_1 \texttt{wt}_i
-+ \beta_2 \texttt{forty}_i
-+ \beta_3 \texttt{broad\_jump}_i
-+ \beta_4 \texttt{cone}_i
-$$
-
-LASSO Model:
 $$
 \begin{aligned}
-\text{logit}\left[P(\texttt{first\_round}_i = 1)\right]
-={}& -0.090109
-+ 0.027647\,\texttt{wt}_i
-+ 0.054506\,\texttt{ht\_in}_i \\
-&+ 0.521872\,I(\texttt{pos}_i=\text{CB})
-+ 0.003997\,I(\texttt{pos}_i=\text{DE})
-- 0.196684\,I(\texttt{pos}_i=\text{EDGE}) \\
-&- 0.586227\,I(\texttt{pos}_i=\text{FB})
-- 0.099547\,I(\texttt{pos}_i=\text{ILB})
-+ 0.099727\,I(\texttt{pos}_i=\text{OLB}) \\
-&+ 0.370314\,I(\texttt{pos}_i=\text{OT})
-- 0.326832\,I(\texttt{pos}_i=\text{TE})
-- 2.828466\,\texttt{forty}_i \\
-&+ 0.011279\,\texttt{vertical}_i
-+ 0.031819\,\texttt{broad\_jump}_i
-+ 0.024014\,\texttt{bench}_i
-- 0.621469\,\texttt{cone}_i
+\text{Baseline:}\quad
+\texttt{first\_round}_i
+&\sim \texttt{wt}_i + \texttt{ht\_in}_i + \texttt{pos}_i
++ \texttt{forty}_i + \texttt{vertical}_i + \texttt{broad\_jump}_i \\
+&\quad + \texttt{bench}_i + \texttt{shuttle}_i + \texttt{cone}_i \\[4pt]
+\text{AIC:}\quad
+\texttt{first\_round}_i
+&\sim \texttt{wt}_i + \texttt{pos}_i + \texttt{forty}_i
++ \texttt{broad\_jump}_i + \texttt{cone}_i \\[4pt]
+\text{BIC:}\quad
+\texttt{first\_round}_i
+&\sim \texttt{wt}_i + \texttt{forty}_i
++ \texttt{broad\_jump}_i + \texttt{cone}_i \\[4pt]
+\text{LASSO-selected refit:}\quad
+\texttt{first\_round}_i
+&\sim \texttt{wt}_i + \texttt{ht\_in}_i + \texttt{pos}_i
++ \texttt{forty}_i + \texttt{vertical}_i + \texttt{broad\_jump}_i \\
+&\quad + \texttt{bench}_i + \texttt{cone}_i
 \end{aligned}
 $$
 
 ```{r}
-# Analysis code for this part.
+#| fig-show: hide
+#| results: hide
 
-# nrow(model_data)
-# table(model_data$first_round)
+nrow(model_data)
+table(model_data$first_round)
 
 # Generate all subsets, including the intercept-only model
 subsets <- list(character(0))
@@ -191,11 +162,11 @@ bics <- vapply(models, BIC, numeric(1))
 best_aic_model <- models[[which.min(aics)]]
 best_bic_model <- models[[which.min(bics)]]
 
-# formula(best_aic_model)
-# AIC(best_aic_model)
+formula(best_aic_model)
+AIC(best_aic_model)
 
-# formula(best_bic_model)
-# BIC(best_bic_model)
+formula(best_bic_model)
+BIC(best_bic_model)
 
 # Create the predictor matrix and 0/1 outcome
 x <- model.matrix(first_round ~ ., data = model_data)[, -1]
@@ -213,11 +184,11 @@ lasso_cv <- cv.glmnet(
 )
 
 # Show the cross-validated penalty choices
-# lasso_cv$lambda.min
-# lasso_cv$lambda.1se
+lasso_cv$lambda.min
+lasso_cv$lambda.1se
 
 # View coefficients for the simpler, more strongly penalized model
-# coef(lasso_cv, s = "lambda.1se")
+coef(lasso_cv, s = "lambda.1se")
 
 lasso_vars <- c(
   "wt", "ht_in", "pos", "forty",
@@ -263,13 +234,13 @@ rmse_long <- cv_results |>
     values_to = "RMSE"
   )
 
-# rmse_long |>
-#  group_by(model) |>
-#  summarise(
-#    mean_RMSE = mean(RMSE),
-#    sd_RMSE = sd(RMSE),
-#    .groups = "drop"
-#  )
+rmse_long |>
+  group_by(model) |>
+  summarise(
+    mean_RMSE = mean(RMSE),
+    sd_RMSE = sd(RMSE),
+    .groups = "drop"
+  )
 
 rmse_summary <- rmse_long |>
   dplyr::mutate(
@@ -312,17 +283,46 @@ model_stats <- tibble::tibble(
   AIC = purrr::map_dbl(full_models, AIC),
   BIC = purrr::map_dbl(full_models, BIC)
 )
-
-comparison_table <- dplyr::left_join(model_stats, rmse_summary, by = "model")
-comparison_table
 ```
+
+```{r}
+comparison_table <- dplyr::left_join(model_stats, rmse_summary, by = "model")
+comparison_table |>
+  dplyr::transmute(
+    Model = model,
+    Predictors = predictor_terms,
+    Coefficients = non_intercept_coefficients,
+    AIC,
+    BIC,
+    `Mean CV RMSE` = as.numeric(mean_RMSE),
+    `SD CV RMSE` = as.numeric(sd_RMSE)
+  ) |>
+  knitr::kable(
+    digits = c(0, 0, 0, 1, 1, 6, 6),
+    caption = "Model comparison"
+  )
+```
+
+$$
+\begin{aligned}
+\text{Fitted BIC model:}\quad
+\widehat{\text{logit}\left[P(\texttt{first\_round}_i = 1)\right]}
+={}& 11.5981
++ 0.0516\,\texttt{wt}_i
+- 4.8604\,\texttt{forty}_i \\
+&+ 0.0445\,\texttt{broad\_jump}_i
+- 1.2619\,\texttt{cone}_i
+\end{aligned}
+$$
 
 ### Diagnostics for Best Model
 
 **Present a method from a different family and its most useful evidence. Combine this with the preceding subsection if that creates a clearer story.**
 
 ```{r}
-# Analysis code for this part.
+#| fig-show: hide
+#| results: hide
+
 plot_data <- model_data |>
   tidyr::pivot_longer(
     cols = c(wt, forty, broad_jump, cone),
@@ -364,13 +364,11 @@ flagged_cases <- model_data[
 flagged_cases$row <- flagged_idx
 flagged_cases$CookD <- combine_cook[flagged_idx]
 
-flagged_cases
-
 # VIF
 vif_val <- vif(best_bic_model)
-mean(vif_val)
-vif_val
+```
 
+```{r}
 bic_probs <- predict(best_bic_model, newdata = model_data, type = "response")
 
 my_roc <- pROC::roc(
@@ -400,8 +398,6 @@ pROC::auc(my_roc)
 ```
 
 ## A new direction with AI
-
-**Explain the need revealed by your preliminary course-based work, the extension you implemented with AI support, and what it contributes to the same research question. Show its substantive result on this page and summarize your independent checks. If the extension is an untaught comparator, evaluate it against the core course-based model. Link to the AI-use record instead of placing a transcript here.**
 
 Although logistic regression identified several important Combine measurements, it does not automatically account for nonlinear relationships or interactions between predictors. With assistance from ChatGPT, we explored whether a random forest could capture these relationships and improve predictive performance. We fitted a probability random forest with 500 trees using all nine predictors and the same 3,475 complete observations.
 

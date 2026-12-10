@@ -2606,16 +2606,13 @@ vertical-align: -.125em;
 </header>
 
 
-<p>This page is a work log, not a second report. Short bullets are welcome. It is separate from the final case study and does not count toward the 750 to 1,000 word range.</p>
 <section id="starting-point" class="level2">
 <h2 class="anchored" data-anchor-id="starting-point">Starting point</h2>
 <p><strong>AI system and date:</strong> ChatGPT (OpenAI), November 10 - December 10, 2026.</p>
-<p><strong>Before using AI for the required extension, briefly state your question, course-based core model, baseline result, and the specific limitation or opportunity you wanted to address.</strong></p>
-<p>Our research question is whether NFL Combine measurements can predict if a player will be drafted in the first round. Our baseline model is logistic regression, and preliminary results suggest that slower 40-yard dash times are associated with lower odds of first-round selection. One limitation is that our initial model excluded 5,174 observations due to missing data. We also wanted to explore whether more complex models could improve prediction by accounting for nonlinear relationships and interactions between predictors.</p>
+<p><strong>Research Question:</strong> Our research question is whether NFL Combine measurements can predict if a player will be drafted in the first round. Our baseline model is logistic regression, and preliminary results suggest that slower 40-yard dash times are associated with lower odds of first-round selection. One limitation is that our initial model excluded 5,174 observations due to missing data. We also wanted to explore whether more complex models could improve prediction by accounting for nonlinear relationships and interactions between predictors.</p>
 </section>
 <section id="substantive-prompts" class="level2">
 <h2 class="anchored" data-anchor-id="substantive-prompts">Substantive prompts</h2>
-<p>Paste the exact prompts that shaped the extension. Include the customized extension-selection prompt from the checkpoint and any important implementation follow-ups. Delete unused prompt blocks.</p>
 <blockquote class="blockquote">
 <p>I am creating a regression case study in R and Quarto. Our question is how well NFL Combine measurements predict first-round draft selection. Our binary response is first-round selection, and our predictors include height, weight, position, 40-yard dash, vertical jump, broad jump, bench press, shuttle, and three-cone drill. Our baseline logistic regression suggests slower 40-yard dash times are associated with lower odds of first-round selection. We also lost 5,174 observations due to missing values. We plan to use LASSO and repeated cross-validation for our course-based analysis. Suggest three feasible extensions beyond our course methods, explain how they strengthen our project, and describe how we could independently verify them.</p>
 </blockquote>
@@ -2642,16 +2639,13 @@ vertical-align: -.125em;
 <li><strong>Identical Cross-Validation Splits:</strong> We evaluated the random forest using the same 20 repetitions of five-fold cross-validation as the logistic regression models. The random forest achieved a mean RMSE of 0.258971, compared with 0.254701 for the BIC model. The BIC model performed better in 86 of the 100 held-out splits. This provided evidence that the random forest’s additional complexity did not improve predictive performance under our evaluation procedure.</li>
 <li><strong>Manual Calculation of Prediction Error:</strong> We independently calculated the Brier score by taking the mean squared difference between the observed binary outcomes and the random forest’s out-of-bag predicted probabilities. Our calculated Brier score was 0.06728214, which matched the prediction error reported by ranger. We also confirmed that all predicted probabilities were between zero and one.</li>
 </ol>
-<p>Link or cite verification sources where appropriate. A second AI response does not count as independent verification.</p>
 </section>
 <section id="remaining-limitation" class="level2">
 <h2 class="anchored" data-anchor-id="remaining-limitation">Remaining limitation</h2>
 <p>Our results support the simpler BIC model under the conditions evaluated. Future research could explore additional random forest tuning and perform variable selection within each cross-validation training set to reduce potential bias in the model comparison. Both models are also limited to players with complete Combine measurements. Random forest importance provides additional evidence about predictive relationships but should not be interpreted causally.</p>
-<p><strong>State one important uncertainty, failure mode, or limitation that remains.</strong></p>
 </section>
 <section id="other-ai-use-if-any" class="level2">
 <h2 class="anchored" data-anchor-id="other-ai-use-if-any">Other AI use, if any</h2>
-<p><strong>Briefly disclose earlier debugging, proofreading, or other AI assistance. Write “None” if there was no other use.</strong></p>
 <p>Outside of the required extension, ChatGPT served as a supplementary resource for coding questions, debugging, clarifying statistical interpretations, and refining the presentation and wording of our findings. Our group was responsible for evaluating the results and making the final analytical decisions.</p>
 
 
