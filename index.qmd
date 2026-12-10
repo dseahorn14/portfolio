@@ -25,30 +25,333 @@ Our response variable is `first_round`, where 1 indicates that a player was draf
 
 ```{r}
 # Load packages and data, document preparation, and fit the baseline.
+library(tidyverse)
+library(car)
+library(bestglm)
+library(glmnet)
+library(ggfortify)
+library(rsample)
+library(yardstick)
+library(pROC)
+library(glmnet)
+library(nflreadr) # Data source
+
+combine <- nflreadr::load_combine(seasons = 2000:2025)
+
+# Create Binary Response
+combine <- combine |> 
+  mutate(
+    first_round = if_else(
+      draft_round == 1 & !is.na(draft_round),
+      1,0
+    )
+  )
+
+# Convert height from string to numeric
+combine <- combine |> 
+  separate_wider_delim(
+    ht,
+    delim = "-",
+    names = c("feet", "inches"),
+    cols_remove = FALSE
+  ) |>
+  mutate(
+    ht_in = as.numeric(feet) * 12 +
+      as.numeric(inches)
+  )
+
+dim(combine)
+glimpse(combine)
+
+predictors <- c(
+  "wt", "ht_in", "pos", "forty", "vertical",
+  "broad_jump", "bench", "shuttle", "cone"
+)
+
+combine$pos <- as.character(combine$pos)
+combine$pos[combine$pos == "SAF"] <- "S"
+combine$pos <- factor(combine$pos)
+
+model_data <- combine[
+  complete.cases(combine[, c("first_round", predictors)]),
+  c("first_round", predictors)
+]
+
+model_data$pos <- factor(model_data$pos)
+
+baseline <- glm(
+  first_round ~ wt + ht_in + pos + forty + vertical + broad_jump + bench + shuttle + cone, data = model_data, family = binomial
+)
+
+summary(baseline)
 ```
+$$
+\text{logit}\left[P(\texttt{first\_round}_i = 1)\right]
+=
+\beta_0
++ \beta_1 \texttt{wt}_i
++ \beta_2 \texttt{ht\_in}_i
++ \beta_3 \texttt{pos}_i
++ \beta_4 \texttt{forty}_i
++ \beta_5 \texttt{vertical}_i
++ \beta_6 \texttt{broad\_jump}_i
++ \beta_7 \texttt{bench}_i
++ \beta_8 \texttt{shuttle}_i
++ \beta_9 \texttt{cone}_i
+$$
 
 ```{r}
 # Show a primary figure or table only if it helps answer the question.
 ```
+We used logistic regression as a simple baseline because the outcome, first-round selection, is binary. The model includes Combine measurements and player position as potential predictors of selection, giving us a broad starting point for evaluating predictive performance before considering shrinkage methods. Holding the other predictors constant, a 0.1-second increase in 40-yard dash time was associated with an estimated 43% decrease in the odds of first-round selection (odds ratio \(=0.57\), 95% CI: [add interval]). The model excludes 5,174 players with missing Combine measurements, leaving 3,475 in the analysis. If missingness is related to player characteristics or draft prospects, the analyzed players may not represent all players, which could affect the estimates. This motivates checking how missing data and model predictions vary across players.
 
 ## Going beyond the baseline
 
 **Use two STAT 330 method families. Give each part a descriptive heading that states the question or finding, not an assignment label. Explain why you chose each method, how you checked it, and what it adds to the answer.**
 
-### Replace with a question or finding
+### Finding a Better Model
 
 **Present one method and its most useful evidence.**
 
 ```{r}
 # Analysis code for this part.
+
+nrow(model_data)
+table(model_data$first_round)
+
+# Generate all subsets, including the intercept-only model
+subsets <- list(character(0))
+for (k in seq_along(predictors)) {
+  subsets <- c(subsets, combn(predictors, k, simplify = FALSE))
+}
+
+# Fit a logistic model for each subset
+models <- lapply(subsets, function(vars) {
+  glm(
+    reformulate(vars, response = "first_round"),
+    data = model_data,
+    family = binomial
+  )
+})
+
+# Select the lowest-AIC and lowest-BIC models
+aics <- vapply(models, AIC, numeric(1))
+bics <- vapply(models, BIC, numeric(1))
+
+best_aic_model <- models[[which.min(aics)]]
+best_bic_model <- models[[which.min(bics)]]
+
+formula(best_aic_model)
+AIC(best_aic_model)
+
+formula(best_bic_model)
+BIC(best_bic_model)
+
+# Create the predictor matrix and 0/1 outcome
+x <- model.matrix(first_round ~ ., data = model_data)[, -1]
+y <- as.numeric(as.character(model_data$first_round))
+
+# Select the LASSO penalty using 10-fold cross-validation
+set.seed(330)
+lasso_cv <- cv.glmnet(
+  x = x,
+  y = y,
+  family = "binomial",
+  alpha = 1,
+  nfolds = 10,
+  type.measure = "deviance"
+)
+
+# Show the cross-validated penalty choices
+lasso_cv$lambda.min
+lasso_cv$lambda.1se
+
+# View coefficients for the simpler, more strongly penalized model
+coef(lasso_cv, s = "lambda.1se")
+
+lasso_vars <- c(
+  "wt", "ht_in", "pos", "forty",
+  "vertical", "broad_jump", "bench", "cone"
+)
+
+model_formulas <- list(
+  Baseline = formula(baseline),
+  AIC = formula(best_aic_model),
+  BIC = formula(best_bic_model),
+  LASSO = reformulate(lasso_vars, response = "first_round")
+)
+
+set.seed(330)
+folds <- vfold_cv(model_data, v = 5, repeats = 20, strata = first_round)
+
+fit_and_score <- function(split, formula_obj) {
+  train_d <- analysis(split)
+  test_d  <- assessment(split)
+
+  fit <- glm(formula_obj, data = train_d, family = binomial)
+  predictions <- predict(fit, newdata = test_d, type = "response")
+
+  yardstick::rmse_vec(
+    truth = test_d$"first_round",
+    estimate = predictions
+  )
+}
+
+cv_results <- folds |>
+  mutate(
+    rmse_full  = map_dbl(splits, fit_and_score, model_formulas$Baseline),
+    rmse_AIC   = map_dbl(splits, fit_and_score, model_formulas$AIC),
+    rmse_BIC   = map_dbl(splits, fit_and_score, model_formulas$BIC),
+    rmse_LASSO = map_dbl(splits, fit_and_score, model_formulas$LASSO)
+  )
+
+rmse_long <- cv_results |>
+  select(starts_with("rmse_")) |>
+  pivot_longer(
+    everything(),
+    names_to = "model",
+    values_to = "RMSE"
+  )
+
+rmse_long |>
+  group_by(model) |>
+  summarise(
+    mean_RMSE = mean(RMSE),
+    sd_RMSE = sd(RMSE),
+    .groups = "drop"
+  )
+
+rmse_summary <- rmse_long |>
+  dplyr::mutate(
+    model = dplyr::recode(
+      model,
+      rmse_full = "Baseline",
+      rmse_AIC = "AIC",
+      rmse_BIC = "BIC",
+      rmse_LASSO = "LASSO-selected refit"
+    )
+  ) |>
+  dplyr::group_by(model) |>
+  dplyr::summarise(
+    mean_RMSE = mean(RMSE),
+    sd_RMSE = sd(RMSE),
+    .groups = "drop"
+  ) |>
+    dplyr::mutate(
+    mean_RMSE = sprintf("%.6f", as.numeric(mean_RMSE)),
+    sd_RMSE   = sprintf("%.6f", as.numeric(sd_RMSE))
+  )
+
+# Fit each formula to all of model_data for AIC/BIC and model size
+full_models <- lapply(
+  model_formulas,
+  function(f) glm(f, data = model_data, family = binomial)
+)
+names(full_models)[names(full_models) == "LASSO"] <- "LASSO-selected refit"
+
+model_stats <- tibble::tibble(
+  model = names(full_models),
+  predictor_terms = purrr::map_int(
+    full_models,
+    ~ length(attr(terms(.x), "term.labels"))
+  ),
+  non_intercept_coefficients = purrr::map_int(
+    full_models,
+    ~ sum(!is.na(coef(.x))) - 1L
+  ),
+  AIC = purrr::map_dbl(full_models, AIC),
+  BIC = purrr::map_dbl(full_models, BIC)
+)
+
+comparison_table <- dplyr::left_join(model_stats, rmse_summary, by = "model")
+comparison_table
+
+ggplot(rmse_long, aes(x = model, y = RMSE)) +
+  geom_boxplot() +
+  labs(x = "Model", y = "Held-out RMSE") +
+  theme_minimal()
 ```
 
-### Replace with another question or finding
+### Diagnostics for Best Model
 
 **Present a method from a different family and its most useful evidence. Combine this with the preceding subsection if that creates a clearer story.**
 
 ```{r}
 # Analysis code for this part.
+plot_data <- model_data |>
+  tidyr::pivot_longer(
+    cols = c(wt, forty, broad_jump, cone),
+    names_to = "predictor",
+    values_to = "x"
+  )
+
+ggplot(plot_data, aes(x = x, y = first_round)) +
+  geom_jitter(height = 0.03, width = 0, alpha = 0.3) +
+  geom_smooth(
+    method = "glm",
+    formula = y ~ x,
+    method.args = list(family = binomial),
+    se = FALSE,
+    color = "black"
+  ) +
+  facet_wrap(~predictor, ncol = 2, scales = "free_x") +
+  scale_y_continuous(
+    breaks = seq(0, 1, 0.2),
+    limits = c(-0.05, 1.05)
+  ) +
+  labs(x = NULL, y = "First-round selection") +
+  theme_classic()
+
+plot(best_bic_model, which = 5)
+
+n_combine <- nobs(best_bic_model)
+p_combine <- best_bic_model$rank - 1
+cook_cutoff <- 4 / (n_combine - p_combine - 1)
+combine_cook <- cooks.distance(best_bic_model)
+c(cutoff = cook_cutoff, flagged = sum(combine_cook > cook_cutoff))
+
+flagged_idx <- which(combine_cook > cook_cutoff)
+
+flagged_cases <- model_data[
+  flagged_idx,
+  c("broad_jump", "cone", "forty", "wt", "first_round")
+]
+flagged_cases$row <- flagged_idx
+flagged_cases$CookD <- combine_cook[flagged_idx]
+
+flagged_cases
+
+# VIF
+vif_val <- vif(best_bic_model)
+mean(vif_val)
+vif_val
+
+bic_probs <- predict(best_bic_model, newdata = model_data, type = "response")
+
+my_roc <- pROC::roc(
+  response = model_data$first_round,
+  predictor = bic_probs,
+  levels = c(0, 1),
+  direction = "<",
+  quiet = TRUE
+)
+
+roc_data <- data.frame(
+  false_positive_rate = 1 - my_roc$specificities,
+  sensitivity = my_roc$sensitivities
+)
+
+ggplot(roc_data, aes(x = false_positive_rate, y = sensitivity)) +
+  geom_path(linewidth = 1.5, color = "#2f5f8f") +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed") +
+  coord_equal() +
+  labs(
+    x = "1 - Specificity (False Positive Rate)",
+    y = "Sensitivity (True Positive Rate)"
+  ) +
+  theme_classic()
+
+pROC::auc(my_roc)
 ```
 
 ## A new direction with AI
