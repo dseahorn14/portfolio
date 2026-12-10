@@ -8,11 +8,11 @@ This page is a work log, not a second report. Short bullets are welcome. It is s
 
 ## Starting point
 
-**AI system and date:** ChatGPT (OpenAI), November 10, 2026.
+**AI system and date:** ChatGPT (OpenAI), November 10 - December 10, 2026.
 
 **Before using AI for the required extension, briefly state your question, course-based core model, baseline result, and the specific limitation or opportunity you wanted to address.**
 
-Our research question is whether NFL Combine measurements can predict if a player will be drafted in the first round. Our baseline model is logistic regression, and preliminary results suggest that slower 40-yard dash times are associated with lower odds of first-round selection. One limitation is that our initial model excluded 5,174 observations due to missing data. We also want to explore whether more complex models could improve prediction.
+Our research question is whether NFL Combine measurements can predict if a player will be drafted in the first round. Our baseline model is logistic regression, and preliminary results suggest that slower 40-yard dash times are associated with lower odds of first-round selection. One limitation is that our initial model excluded 5,174 observations due to missing data. We also wanted to explore whether more complex models could improve prediction by accounting for nonlinear relationships and interactions between predictors.
 
 ## Substantive prompts
 
@@ -20,29 +20,35 @@ Paste the exact prompts that shaped the extension. Include the customized extens
 
 > I am creating a regression case study in R and Quarto. Our question is how well NFL Combine measurements predict first-round draft selection. Our binary response is first-round selection, and our predictors include height, weight, position, 40-yard dash, vertical jump, broad jump, bench press, shuttle, and three-cone drill. Our baseline logistic regression suggests slower 40-yard dash times are associated with lower odds of first-round selection. We also lost 5,174 observations due to missing values. We plan to use LASSO and repeated cross-validation for our course-based analysis. Suggest three feasible extensions beyond our course methods, explain how they strengthen our project, and describe how we could independently verify them.
 
+> How can I implement a random forest in R using the same predictors and complete observations as our logistic regression models?
+
+> My group member has already implemented 20 repetitions of five-fold cross-validation for our regression models. How can I use the same folds to compare the random forest using RMSE?
 
 ## My decisions
 
-- **Accepted:** What useful advice did you use?
-- **Changed:** What did you adapt to fit your data or goals?
-- **Rejected or corrected:** What advice was unsuitable, unnecessary, or wrong?
+- **Accepted:** We accepted the recommendation to implement a random forest using the ranger package. Random forests can capture nonlinear relationships and interactions without explicitly specifying them. We also accepted the recommendation to use permutation importance to identify which predictors contributed most to predictive performance.
 
-**Connection to the final case study:** Identify where the extension's method and result appear on the final page and how they strengthen the course-based analysis.
+- **Changed:** Rather than using AUC as the primary comparison metric, we used RMSE to remain consistent with our course-based models. we also used the same 3,475 complete observations and identical cross-validation splits to make the comparison more consistent.
+
+- **Rejected or corrected:** We chose not to include additional partial dependence plots because permutation importance and the existing logistic regression results provided sufficient evidence for our comparison. We also avoided interpreting variable importance as evidence of causation or the direction of a relationship.
+
+**Connection to the final case study:** The random forest extension appears in the "A new direction with AI" section. It provides a comparison between our course-based logistic regression models and a more flexible machine learning method. The results support selecting the simpler BIC model while providing additional evidence about the importance of individual Combine measurements.
 
 ## Independent verification
 
-1. **Planned check:** Review the official `ranger` R package documentation to confirm how random forest classification and probability predictions work.
-2. **Planned check:** Compare random forest and regression models using identical cross-validation splits and appropriate prediction metrics, such as AUC and Brier score.
-
-These checks are planned and have not yet been complete
-
+1. **Package documentation:** We reviewed the [official ranger documentation](https://imbs-hl.github.io/ranger/reference/ranger.html) to confirm the settings used in our random forest model. We verified that the model produces predicted probabilities, supports permutation importance, and reports the Brier score as its out-of-bag prediction error. These findings were consistent with our implementation and manual calculations in R.
+2. **Identical Cross-Validation Splits:** We evaluated the random forest using the same 20 repetitions of five-fold cross-validation as the logistic regression models. The random forest achieved a mean RMSE of 0.258971, compared with 0.254701 for the BIC model. The BIC model performed better in 86 of the 100 held-out splits. This provided evidence that the random forest's additional complexity did not improve predictive performance under our evaluation procedure.
+3. **Manual Calculation of Prediction Error:** We independently calculated the Brier score by taking the mean squared difference between the observed binary outcomes and the random forest's out-of-bag predicted probabilities. Our calculated Brier score was 0.06728214, which matched the prediction error reported by ranger. We also confirmed that all predicted probabilities were between zero and one.
 
 Link or cite verification sources where appropriate. A second AI response does not count as independent verification.
 
 ## Remaining limitation
+Our results support the simpler BIC model under the conditions evaluated. Future research could explore additional random forest tuning and perform variable selection within each cross-validation training set to reduce potential bias in the model comparison. Both models are also limited to players with complete Combine measurements. Random forest importance provides additional evidence about predictive relationships but should not be interpreted causally.
 
 **State one important uncertainty, failure mode, or limitation that remains.**
 
 ## Other AI use, if any
 
 **Briefly disclose earlier debugging, proofreading, or other AI assistance. Write “None” if there was no other use.**
+
+Outside of the required extension, ChatGPT served as a supplementary resource for coding questions, debugging, clarifying statistical interpretations, and refining the presentation and wording of our findings. Our group was responsible for evaluating the results and making the final analytical decisions.

@@ -4,6 +4,13 @@ subtitle: "Can NFL Combine measurements predict which players will be drafted in
 author: "Mitchell McCauley, Evan Asplund, Dallin Seahorn"
 date: last-modified
 description: "Using NFL Combine measurements to predict first round NFL Draft Selection."
+format:
+  html:
+    code-fold: true
+    code-summary: "Show R code"
+execute:
+  warning: false
+  message: false
 ---
 
 **Narrative word count:** Replace with a number from 750 to 1,000.
@@ -257,12 +264,12 @@ rmse_long <- cv_results |>
   )
 
 # rmse_long |>
-  group_by(model) |>
-  summarise(
-    mean_RMSE = mean(RMSE),
-    sd_RMSE = sd(RMSE),
-    .groups = "drop"
-  )
+#  group_by(model) |>
+#  summarise(
+#    mean_RMSE = mean(RMSE),
+#    sd_RMSE = sd(RMSE),
+#    .groups = "drop"
+#  )
 
 rmse_summary <- rmse_long |>
   dplyr::mutate(
@@ -396,9 +403,158 @@ pROC::auc(my_roc)
 
 **Explain the need revealed by your preliminary course-based work, the extension you implemented with AI support, and what it contributes to the same research question. Show its substantive result on this page and summarize your independent checks. If the extension is an untaught comparator, evaluate it against the core course-based model. Link to the AI-use record instead of placing a transcript here.**
 
+Although logistic regression identified several important Combine measurements, it does not automatically account for nonlinear relationships or interactions between predictors. With assistance from ChatGPT, we explored whether a random forest could capture these relationships and improve predictive performance. We fitted a probability random forest with 500 trees using all nine predictors and the same 3,475 complete observations.
+
 ```{r}
 # Implement the verified extension or show its most useful result.
+# Implement the verified extension or show its most useful result.
+#| code-fold: true
+#| warning: false
+#| message: false
+
+library(ranger)
+
+# Prepare data for random forest
+rf_data <- model_data
+rf_data$first_round <- factor(
+  rf_data$first_round,
+  levels = c(0, 1)
+)
+
+# Fit probability random forest
+rf_model <- ranger(
+  first_round ~ wt + ht_in + pos + forty +
+    vertical + broad_jump + bench + shuttle + cone,
+  data = rf_data,
+  probability = TRUE,
+  importance = "permutation",
+  respect.unordered.factors = "order",
+  num.trees = 500,
+  seed = 330
+)
+
+# Random forest cross-validation
+fit_and_score_rf <- function(split) {
+  train_d <- analysis(split)
+  test_d <- assessment(split)
+
+  train_d$first_round <- factor(
+    train_d$first_round,
+    levels = c(0, 1)
+  )
+
+  fit <- ranger(
+    first_round ~ .,
+    data = train_d,
+    probability = TRUE,
+    respect.unordered.factors = "order",
+    num.trees = 500,
+    seed = 330
+  )
+
+  predictions <- predict(
+    fit,
+    data = test_d
+  )$predictions[, "1"]
+
+  yardstick::rmse_vec(
+    truth = test_d$first_round,
+    estimate = predictions
+  )
+}
+
+# Evaluate using identical cross-validation splits
+cv_results$rmse_RF <- map_dbl(
+  folds$splits,
+  fit_and_score_rf
+)
+
+rf_mean_rmse <- mean(cv_results$rmse_RF)
+bic_mean_rmse <- mean(cv_results$rmse_BIC)
+
+# Paired comparison
+rmse_difference <- cv_results$rmse_RF -
+  cv_results$rmse_BIC
+
+bic_wins <- sum(rmse_difference > 0)
 ```
+
+Using the same 20 repetitions of five-fold cross-validation, the random forest achieved a mean RMSE of `r round(rf_mean_rmse, 4)`, compared with `r round(bic_mean_rmse, 4)` for the BIC model. BIC also outperformed the random forest in `r bic_wins` of the `r nrow(cv_results)` held-out splits, suggesting that the additional complexity did not improve predictive performance.
+
+```{r}
+#| code-fold: true
+#| fig-cap: "Random forest permutation importance. Blue bars represent predictors retained by the BIC logistic regression model."
+#| fig-width: 8
+#| fig-height: 5
+
+importance_df <- data.frame(
+  Variable = names(rf_model$variable.importance),
+  Importance = rf_model$variable.importance
+)
+
+importance_df$BIC_Selected <- ifelse(
+  importance_df$Variable %in%
+    attr(terms(best_bic_model), "term.labels"),
+  "Retained by BIC",
+  "Excluded by BIC"
+)
+
+ggplot(
+  importance_df,
+  aes(
+    x = reorder(Variable, Importance),
+    y = Importance,
+    fill = BIC_Selected
+  )
+) +
+  geom_col() +
+  coord_flip() +
+  scale_x_discrete(labels = c(
+    wt = "Weight",
+    ht_in = "Height",
+    pos = "Position",
+    forty = "40-yard dash",
+    vertical = "Vertical jump",
+    broad_jump = "Broad jump",
+    bench = "Bench press",
+    shuttle = "Shuttle",
+    cone = "3-cone drill"
+  )) +
+  scale_fill_manual(values = c(
+    "Retained by BIC" = "#2f5f8f",
+    "Excluded by BIC" = "gray70"
+  )) +
+  labs(
+    title = "Predictor Importance for First-Round Selection",
+    x = NULL,
+    y = "Permutation Importance",
+    fill = NULL
+  ) +
+  theme_classic() +
+  theme(legend.position = "bottom")
+```
+
+Permutation importance identified the 40-yard dash and weight as the most important predictors. All four predictors retained by BIC ranked among the five most important random forest predictors, reinforcing our regression findings.
+
+```{r}
+#| code-fold: true
+
+# Verify out-of-bag prediction error
+rf_probs <- rf_model$predictions[, "1"]
+actual <- model_data$first_round
+
+manual_brier <- mean((actual - rf_probs)^2)
+
+stopifnot(
+  isTRUE(all.equal(
+    manual_brier,
+    rf_model$prediction.error
+  )),
+  all(rf_probs >= 0 & rf_probs <= 1)
+)
+```
+
+We verified the random forest by independently reproducing its out-of-bag Brier score of `r round(manual_brier, 5)` and comparing performance across identical validation splits. These findings support the simpler BIC model. However, limited random forest tuning and variable selection before cross-validation may favor logistic regression. Permutation importance also does not establish the direction or causality of relationships.
 
 Details are in the [AI-use record](ai-use.qmd).
 

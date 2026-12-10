@@ -2521,80 +2521,7 @@ vertical-align: -.125em;
 <style>html{ scroll-behavior: smooth; }</style>
 
 
-<style type="text/css">:root {
---portfolio-navy: #17324d;
---portfolio-blue: #2f6f9f;
---portfolio-pale: #eef5fa;
---portfolio-border: #d7e0e7;
-}
-body {
-color: #202830;
-max-width: 100%;
-overflow-x: hidden;
-}
-h1, h2, h3 {
-color: var(--portfolio-navy);
-}
-h2 {
-border-bottom: 1px solid var(--portfolio-border);
-padding-bottom: 0.25rem;
-}
-.navbar {
-box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
-}
-.quarto-title-block .description {
-color: #465666;
-font-size: 1.05rem;
-}
-table {
-display: block;
-width: 100%;
-max-width: 100%;
-overflow-x: auto;
-border-color: var(--portfolio-border);
-}
-main,
-.content,
-#quarto-content {
-min-width: 0;
-max-width: 100%;
-}
-p,
-li,
-h1,
-h2,
-h3 {
-overflow-wrap: break-word;
-}
-thead {
-background: var(--portfolio-navy);
-color: white;
-}
-tbody tr:nth-child(even) {
-background: #f7f9fb;
-}
-blockquote {
-border-left: 4px solid var(--portfolio-blue);
-background: var(--portfolio-pale);
-padding: 0.85rem 1rem;
-}
-.callout {
-border-radius: 0.25rem;
-}
-@media (max-width: 768px) {
-body {
-font-size: 0.98rem;
-}
-.quarto-title h1.title {
-font-size: 1.85rem;
-line-height: 1.15;
-overflow-wrap: anywhere;
-}
-table {
-font-size: 0.88rem;
-}
-}
-</style>
+<style type="text/css">:root {--portfolio-navy: #17324d;--portfolio-blue: #2f6f9f;--portfolio-pale: #eef5fa;--portfolio-border: #d7e0e7;}body {color: #202830;max-width: 100%;overflow-x: hidden;}h1, h2, h3 {color: var(--portfolio-navy);}h2 {border-bottom: 1px solid var(--portfolio-border);padding-bottom: 0.25rem;}.navbar {box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);}.quarto-title-block .description {color: #465666;font-size: 1.05rem;}table {display: block;width: 100%;max-width: 100%;overflow-x: auto;border-color: var(--portfolio-border);}main,.content,#quarto-content {min-width: 0;max-width: 100%;}p,li,h1,h2,h3 {overflow-wrap: break-word;}thead {background: var(--portfolio-navy);color: white;}tbody tr:nth-child(even) {background: #f7f9fb;}blockquote {border-left: 4px solid var(--portfolio-blue);background: var(--portfolio-pale);padding: 0.85rem 1rem;}.callout {border-radius: 0.25rem;}@media (max-width: 768px) {body {font-size: 0.98rem;}.quarto-title h1.title {font-size: 1.85rem;line-height: 1.15;overflow-wrap: anywhere;}table {font-size: 0.88rem;}}</style>
 </head>
 
 <body class="nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
@@ -2682,9 +2609,9 @@ font-size: 0.88rem;
 <p>This page is a work log, not a second report. Short bullets are welcome. It is separate from the final case study and does not count toward the 750 to 1,000 word range.</p>
 <section id="starting-point" class="level2">
 <h2 class="anchored" data-anchor-id="starting-point">Starting point</h2>
-<p><strong>AI system and date:</strong> ChatGPT (OpenAI), November 10, 2026.</p>
+<p><strong>AI system and date:</strong> ChatGPT (OpenAI), November 10 - December 10, 2026.</p>
 <p><strong>Before using AI for the required extension, briefly state your question, course-based core model, baseline result, and the specific limitation or opportunity you wanted to address.</strong></p>
-<p>Our research question is whether NFL Combine measurements can predict if a player will be drafted in the first round. Our baseline model is logistic regression, and preliminary results suggest that slower 40-yard dash times are associated with lower odds of first-round selection. One limitation is that our initial model excluded 5,174 observations due to missing data. We also want to explore whether more complex models could improve prediction.</p>
+<p>Our research question is whether NFL Combine measurements can predict if a player will be drafted in the first round. Our baseline model is logistic regression, and preliminary results suggest that slower 40-yard dash times are associated with lower odds of first-round selection. One limitation is that our initial model excluded 5,174 observations due to missing data. We also wanted to explore whether more complex models could improve prediction by accounting for nonlinear relationships and interactions between predictors.</p>
 </section>
 <section id="substantive-prompts" class="level2">
 <h2 class="anchored" data-anchor-id="substantive-prompts">Substantive prompts</h2>
@@ -2692,32 +2619,40 @@ font-size: 0.88rem;
 <blockquote class="blockquote">
 <p>I am creating a regression case study in R and Quarto. Our question is how well NFL Combine measurements predict first-round draft selection. Our binary response is first-round selection, and our predictors include height, weight, position, 40-yard dash, vertical jump, broad jump, bench press, shuttle, and three-cone drill. Our baseline logistic regression suggests slower 40-yard dash times are associated with lower odds of first-round selection. We also lost 5,174 observations due to missing values. We plan to use LASSO and repeated cross-validation for our course-based analysis. Suggest three feasible extensions beyond our course methods, explain how they strengthen our project, and describe how we could independently verify them.</p>
 </blockquote>
+<blockquote class="blockquote">
+<p>How can I implement a random forest in R using the same predictors and complete observations as our logistic regression models?</p>
+</blockquote>
+<blockquote class="blockquote">
+<p>My group member has already implemented 20 repetitions of five-fold cross-validation for our regression models. How can I use the same folds to compare the random forest using RMSE?</p>
+</blockquote>
 </section>
 <section id="my-decisions" class="level2">
 <h2 class="anchored" data-anchor-id="my-decisions">My decisions</h2>
 <ul>
-<li><strong>Accepted:</strong> What useful advice did you use?</li>
-<li><strong>Changed:</strong> What did you adapt to fit your data or goals?</li>
-<li><strong>Rejected or corrected:</strong> What advice was unsuitable, unnecessary, or wrong?</li>
+<li><p><strong>Accepted:</strong> We accepted the recommendation to implement a random forest using the ranger package. Random forests can capture nonlinear relationships and interactions without explicitly specifying them. We also accepted the recommendation to use permutation importance to identify which predictors contributed most to predictive performance.</p></li>
+<li><p><strong>Changed:</strong> Rather than using AUC as the primary comparison metric, we used RMSE to remain consistent with our course-based models. we also used the same 3,475 complete observations and identical cross-validation splits to make the comparison more consistent.</p></li>
+<li><p><strong>Rejected or corrected:</strong> We chose not to include additional partial dependence plots because permutation importance and the existing logistic regression results provided sufficient evidence for our comparison. We also avoided interpreting variable importance as evidence of causation or the direction of a relationship.</p></li>
 </ul>
-<p><strong>Connection to the final case study:</strong> Identify where the extension’s method and result appear on the final page and how they strengthen the course-based analysis.</p>
+<p><strong>Connection to the final case study:</strong> The random forest extension appears in the “A new direction with AI” section. It provides a comparison between our course-based logistic regression models and a more flexible machine learning method. The results support selecting the simpler BIC model while providing additional evidence about the importance of individual Combine measurements.</p>
 </section>
 <section id="independent-verification" class="level2">
 <h2 class="anchored" data-anchor-id="independent-verification">Independent verification</h2>
 <ol type="1">
-<li><strong>Planned check:</strong> Review the official <code>ranger</code> R package documentation to confirm how random forest classification and probability predictions work.</li>
-<li><strong>Planned check:</strong> Compare random forest and regression models using identical cross-validation splits and appropriate prediction metrics, such as AUC and Brier score.</li>
+<li><strong>Package documentation:</strong> We reviewed the <a href="https://imbs-hl.github.io/ranger/reference/ranger.html">official ranger documentation</a> to confirm the settings used in our random forest model. We verified that the model produces predicted probabilities, supports permutation importance, and reports the Brier score as its out-of-bag prediction error. These findings were consistent with our implementation and manual calculations in R.</li>
+<li><strong>Identical Cross-Validation Splits:</strong> We evaluated the random forest using the same 20 repetitions of five-fold cross-validation as the logistic regression models. The random forest achieved a mean RMSE of 0.258971, compared with 0.254701 for the BIC model. The BIC model performed better in 86 of the 100 held-out splits. This provided evidence that the random forest’s additional complexity did not improve predictive performance under our evaluation procedure.</li>
+<li><strong>Manual Calculation of Prediction Error:</strong> We independently calculated the Brier score by taking the mean squared difference between the observed binary outcomes and the random forest’s out-of-bag predicted probabilities. Our calculated Brier score was 0.06728214, which matched the prediction error reported by ranger. We also confirmed that all predicted probabilities were between zero and one.</li>
 </ol>
-<p>These checks are planned and have not yet been complete</p>
 <p>Link or cite verification sources where appropriate. A second AI response does not count as independent verification.</p>
 </section>
 <section id="remaining-limitation" class="level2">
 <h2 class="anchored" data-anchor-id="remaining-limitation">Remaining limitation</h2>
+<p>Our results support the simpler BIC model under the conditions evaluated. Future research could explore additional random forest tuning and perform variable selection within each cross-validation training set to reduce potential bias in the model comparison. Both models are also limited to players with complete Combine measurements. Random forest importance provides additional evidence about predictive relationships but should not be interpreted causally.</p>
 <p><strong>State one important uncertainty, failure mode, or limitation that remains.</strong></p>
 </section>
 <section id="other-ai-use-if-any" class="level2">
 <h2 class="anchored" data-anchor-id="other-ai-use-if-any">Other AI use, if any</h2>
 <p><strong>Briefly disclose earlier debugging, proofreading, or other AI assistance. Write “None” if there was no other use.</strong></p>
+<p>Outside of the required extension, ChatGPT served as a supplementary resource for coding questions, debugging, clarifying statistical interpretations, and refining the presentation and wording of our findings. Our group was responsible for evaluating the results and making the final analytical decisions.</p>
 
 
 </section>
