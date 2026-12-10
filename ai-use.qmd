@@ -22,7 +22,7 @@ author: "Mitchell McCauley, Evan Asplund, Dallin Seahorn"
 
 - **Accepted:** We accepted the recommendation to implement a random forest using the ranger package. Random forests can capture nonlinear relationships and interactions without explicitly specifying them. We also accepted the recommendation to use permutation importance to identify which predictors contributed most to predictive performance.
 
-- **Changed:** Rather than using AUC as the primary comparison metric, we used RMSE to remain consistent with our course-based models. we also used the same 3,475 complete observations and identical cross-validation splits to make the comparison more consistent.
+- **Changed:** Rather than using AUC as the primary comparison metric, we used RMSE to remain consistent with our course-based models. We also used the same 3,475 complete observations and identical cross-validation splits to make the comparison more consistent.
 
 - **Rejected or corrected:** We chose not to include additional partial dependence plots because permutation importance and the existing logistic regression results provided sufficient evidence for our comparison. We also avoided interpreting variable importance as evidence of causation or the direction of a relationship.
 

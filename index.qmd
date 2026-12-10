@@ -402,8 +402,6 @@ pROC::auc(my_roc)
 Although logistic regression identified several important Combine measurements, it does not automatically account for nonlinear relationships or interactions between predictors. With assistance from ChatGPT, we explored whether a random forest could capture these relationships and improve predictive performance. We fitted a probability random forest with 500 trees using all nine predictors and the same 3,475 complete observations.
 
 ```{r}
-# Implement the verified extension or show its most useful result.
-# Implement the verified extension or show its most useful result.
 #| code-fold: true
 #| warning: false
 #| message: false
