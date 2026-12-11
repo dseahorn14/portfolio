@@ -19,10 +19,13 @@ This template suggests one way to tell the story. You may rename, combine, or re
 
 ## The question
 
-How well can NFL Combine measurements predict whether a player will be drafted in the first round? The intended audience is fans who want to see if their favorite players are likely to go in the first round. NFL teams could also use this analysis to see how much importance to place on certain Combine measurements. We will use NFL Combine data from the nflverse project, specifically using the nflreadr package. The dataset contains Combine measurements and draft information from 2000 through 2025. Each observation represents a player's Combine record for a particular year, along with their draft information.
+Every spring before the NFL Draft, top college prospects showcase their athleticism in physical drills at the NFL Combine. NFL front offices use their results to build their draft boards, reserving first-round picks for the best talent. Our goal is to test whether Combine drill results actually predict first-round draft status--and identify which results carry the most weight.
 
-Our response variable is `first_round`, where 1 indicates that a player was drafted in the first round and 0 indicates that a player was drafted later or went undrafted. Potential predictors include height, weight, position, 40-yard dash time, vertical jump, broad jump, bench press, shuttle time, and three-cone drill time. One limitation is that many players have missing Combine measurements, which could affect our analysis.
+These findings matter to fans who follow prospects and teams that are deciding how much weight to put on certain drills. NFL teams spend millions on first-round picks, so understanding the utility of the Combine is useful. To start, we used a logistic regression on public Combine data spanning 2000-2025.
 
+## Data and ethics
+
+Our data came from nflverse and was accessed via the nflreadr package. The data's original source was Pro Football Reference. In one row you'll find one player's Combine results, coupled with his draft outcome. Our response was whether they were drafted in the first round (1) versus later/undrafted (0). The dataset contains 8,649 players. Kickers, punters, quarterbacks, and long snappers are excluded because teams evaluate them on different mechanics, not Combine drills. Missing values are also non-random--top prospects often skip testing when their film already suggests a high pick. Consequently, complete-data players may not represent the best players. The final model uses the 4,500 players with all four measurements: weight, 40-yard dash, broad jump, and cone drill. The data is public and about public athletes, but the model should not be used to judge an individual player's worth.
 
 ## What the baseline shows
 
@@ -314,6 +317,162 @@ $$
 - 1.2619\,\texttt{cone}_i
 \end{aligned}
 $$
+
+### Does speed matter more at some positions?
+
+```{r}
+#| label: interaction-models
+#| results: hide
+# Collapse positions into 3 groups; QBs and specialists are left out
+table(combine$pos)
+skill <- c('WR', 'RB', 'FB', 'CB', 'S', 'SAF', 'DB')
+front <- c('LB', 'OLB', 'ILB', 'DE', 'EDGE', 'TE')
+line <- c('OT', 'OG', 'G', 'C', 'OL', 'DT', 'DL')
+
+int_data <- combine |>
+  mutate(pos_group = case_when(
+    pos %in% skill ~ 'Skill',
+    pos %in% front ~ 'Front 7 / TE',
+    pos %in% line ~ 'Line',
+  )) |>
+  filter(!is.na(pos_group)) |>
+  drop_na(wt, forty, broad_jump, cone) |>
+  mutate(pos_group = factor(pos_group, levels = c('Skill', 'Front 7 / TE', 'Line')))
+
+table(int_data$pos_group)
+
+
+bic_mod <- glm(first_round ~ wt + forty + broad_jump + cone, data = int_data, family = binomial)
+group_mod <- glm(first_round ~ wt + forty + broad_jump + cone + pos_group, data = int_data, family = binomial)
+int_mod <- glm(first_round ~ wt + broad_jump + cone + forty * pos_group, data = int_data, family = binomial)
+
+summary(int_mod)
+anova(bic_mod, group_mod, int_mod, test = 'Chisq')
+
+
+b_skill <- coef(int_mod)['forty']
+ci_skill <- confint(int_mod, 'forty')
+
+fit_line <- glm(
+  first_round ~ wt + broad_jump + cone + forty * pos_group,
+  data = mutate(int_data, pos_group = relevel(pos_group, ref = 'Line')),
+  family = binomial
+)
+b_line <- coef(fit_line)['forty']
+ci_line <- confint(fit_line, 'forty')
+
+fit_f7 <- glm(
+  first_round ~ wt + broad_jump + cone + forty * pos_group,
+  data = mutate(int_data, pos_group = relevel(pos_group, ref = 'Front 7 / TE')),
+  family = binomial
+)
+b_f7 <- coef(fit_f7)['forty']
+ci_f7 <- confint(fit_f7, 'forty')
+
+forty_by_group <- tibble(
+  group = c('Skill', 'Line', 'Front 7/TE'),
+  slope_log_odds = c(b_skill, b_line, b_f7),
+  odds_mult_0.1s_fast = exp(-0.1 * slope_log_odds),
+  ci_lower = exp(-0.1 * c(ci_skill[2], ci_line[2], ci_f7[2])),
+  ci_upper = exp(-0.1 * c(ci_skill[1], ci_line[1], ci_f7[1]))
+)
+
+forty_by_group
+
+
+set.seed(123)
+folds <- vfold_cv(int_data, v = 5, repeats = 20, strata = first_round)
+
+fit_and_brier <- function(split, formula_obj) {
+  train_d <- analysis(split)
+  test_d <- assessment(split)
+  
+  fit <- glm(formula_obj, data = train_d, family = binomial)
+  predictions <- predict(fit, newdata = test_d, type = 'response')
+
+  mean((test_d$first_round - predictions)^2)
+}
+
+cv_results <- folds |>
+  mutate(
+    brier_bic = map_dbl(splits, fit_and_brier, formula(bic_mod)),
+    brier_int = map_dbl(splits, fit_and_brier, formula(int_mod))
+  )
+
+cv_results |>
+  summarise(
+    mean_brier_bic = mean(brier_bic),
+    mean_brier_int = mean(brier_int),
+    mean_difference = mean(brier_int - brier_bic),
+    sd_difference = sd(brier_int - brier_bic),
+    share_int_better = mean(brier_int < brier_bic)
+  )
+
+# Model fitting
+train_old <- filter(int_data, season <= 2020)
+test_new <- filter(int_data, season >= 2021)
+
+bic_old <- glm(formula(bic_mod), data = train_old, family = binomial)
+int_old <- glm(formula(int_mod), data = train_old, family = binomial)
+
+test_new <- test_new |>
+  mutate(
+    draft_round = if_else(player_name == 'Jacob Harris' & season == 2021, 4, draft_round),
+    p_bic = predict(bic_old, newdata = test_new, type = 'response'),
+    p_int = predict(int_old, newdata = test_new, type = 'response'))
+
+test_new |>
+  summarise(players = n(), first_rounders = sum(first_round),
+    brier_bic = mean((first_round - p_bic)^2),
+    brier_int = mean((first_round - p_int)^2),
+    always_no = mean(first_round^2))
+```
+
+The BIC model applies a single speed penalty across all positions, which assumes speed matters equally at every position. So, we grouped positions into three categories: skill, front seven/tight ends, and linemen. We also added a 40 x group interaction. The likelihood ratio test resulted in $\chi^2$ = 50.6 on 2 df, with a p-value less than 0.0001. With such a low p-value, we reject our null hypothesis and conclude that speed does change in importance by position. Holding weight, broad jump, and cone time constant, cutting 0.1 seconds off a skill player's 40-yard dash multiplies their first-round draft odds by 3.07 (95% CI: 2.43 to 3.92). For the front seven/tight ends, a player who runs 0.1 seconds faster has an estimated 1.97 times the odds of a first-round selection (95% CI: 1.66 to 2.35). For linemen, a player who runs 0.1 seconds faster has an estimated 1.34 times the odds of a first-round selection (95% CI: 1.18 to 1.51). Refer to @fig-speed for a visual on the importance of speed for all three groups of players.
+
+```{r}
+#| label: fig-speed
+#| fig-cap: "Interaction model predictions for first-round probability by 40-yard dash time, with other drills fixed at group medians (lines show the middle 90% of each group's times)."
+#| fig-alt: "First-round draft probability by 40-yard dash time across three position groups, showing the steepest slope for skill players, a moderate slope for front seven/tight ends, and the flattest line for linemen."
+plot_grid <- int_data |>
+  group_by(pos_group) |>
+  summarise(wt = median(wt), broad_jump = median(broad_jump), cone = median(cone),
+    lo = quantile(forty, 0.05), hi = quantile(forty, 0.95), .groups = 'drop') |>
+  mutate(forty = map2(lo, hi, \(a, b) seq(a, b, length.out = 100))) |>
+  unnest(forty)
+
+plot_grid$prob <- predict(int_mod, newdata = plot_grid, type = 'response')
+
+ggplot(plot_grid, aes(x = forty, y = prob, color = pos_group, linetype = pos_group)) +
+  geom_line(linewidth = 1.1) +
+  scale_color_manual(values = c('red', 'blue', 'forestgreen')) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(
+    title = 'Speed matters most for skill players',
+    subtitle = 'Predicted first-round probability by position group',
+    x = '40-yard dash time (seconds)',
+    y = 'First-round probability',
+    color = 'Position group',
+    linetype = 'Position group'
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(legend.position = 'top')
+```
+
+For our same-fold CV, both models were evaluated across randomly selected subsets of the data. Our resulting Brier scores were 0.0657 (interaction) and 0.0660 (BIC)--lower is better. Both models were then fit on old drafts (2000-2020), then applied to project future draft outcomes (2021-2025). The results were about the same for both models. The interaction model clarifies how speed's impact differs by position, but it does not improve out-of-sample predictions. Four of the model's eight highest-rated recent prospects went in round 1 (@tbl-recent). Our model's misses suggest that there are other factors beyond the Combine workouts to consider, like game film, medical history, interviews, and team needs. 
+
+```{r}
+#| label: tbl-recent
+#| tbl-cap: "Top eight 2021–2025 prospects ranked by our interaction model (fit on 2000–2020 drafts only). Jacob Harris was corrected to a 4th-round pick to fix an nflverse coding error listing him as undrafted."
+test_new |>
+  slice_max(p_int, n = 8) |>
+  transmute(Player = player_name, Year = season, Pos = pos,
+    '40 time' = forty,
+    'Interaction model' = scales::percent(p_int, accuracy = 1),
+    'BIC model' = scales::percent(p_bic, accuracy = 1),
+    'Actual round' = if_else(is.na(draft_round), 'Undrafted', as.character(draft_round))) |>
+  knitr::kable()
+```
 
 ### Diagnostics for Best Model
 
