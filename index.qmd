@@ -11,21 +11,24 @@ format:
     code-tools: true
 ---
 
-**Narrative word count:** Replace with a number from 750 to 1,000.
+**Narrative word count:** 987.
 
 ## The question
 
 Every spring before the NFL Draft, top college prospects showcase their athleticism in physical drills at the NFL Combine. NFL front offices use the results to build their draft boards, reserving first-round picks for the best talent. Our goal is to test whether Combine drill results actually predict first-round draft status--and identify which results carry the most weight.
 
-These findings matter to fans who follow prospects and teams that are deciding how much weight to put on certain drills. NFL teams spend millions on first-round picks, so understanding the utility of the Combine is useful. To start, we used a logistic regression on public Combine data spanning 2000-2025.
+
+These findings matter to fans who follow prospects and teams that are deciding how much weight to put on certain drills. NFL teams spend millions on first-round picks, so understanding the utility of the Combine is useful. 
+
 
 ## Data and ethics
 
-Our data came from nflverse and was accessed via the nflreadr package. The data's original source was Pro Football Reference. In one row you'll find one player's Combine results, coupled with his draft outcome. Our response was whether they were drafted in the first round (1) versus later/undrafted (0). The dataset contains 8,649 players. Kickers, punters, quarterbacks, and long snappers are excluded because teams evaluate them on different mechanics, not Combine drills. Missing values are also non-random--top prospects often skip testing when their film already suggests a high pick. Consequently, complete-data players may not represent the best players. The final model uses the 4,500 players with all four measurements: weight, 40-yard dash, broad jump, and cone drill. The data is public and about public athletes, but the model should not be used to judge an individual player's worth.
+Our data came from Pro Football Reference in the nflverse and was accessed via the nflreadr package. In one row you'll find one player's Combine results, coupled with his draft outcome. Our response was whether they were drafted in the first round (1) versus later/undrafted (0). The dataset contains 8,649 players. Kickers, punters, quarterbacks, and long snappers are excluded because teams evaluate them on different mechanics, not Combine drills. Missing values are also non-random--top prospects often skip testing when their film already suggests a high pick. Consequently, complete-data players may not represent the best players. The final model uses the 4,500 players with all four measurements: weight, 40-yard dash, broad jump, and cone drill. The data is public and about public athletes, but the model should not be used to judge an individual player's worth.
+
 
 ## What the baseline shows
 
-We used logistic regression as a simple baseline because the outcome, first-round selection, is binary. The model includes Combine measurements and player position as potential predictors of selection, giving us a broad starting point for evaluating predictive performance before considering shrinkage methods. Holding the other predictors constant, a 0.1-second increase in 40-yard dash time was associated with an estimated 43% decrease in the odds of first-round selection (odds ratio $=0.57$, 95% CI: (0.5, 0.65)). The model excludes 5,174 players with missing Combine measurements, leaving 3,475 in the analysis. If missing measurements are related to player characteristics or draft prospects, the analyzed players may not represent all players, which could affect the estimates. This motivates checking how missing data and model predictions vary across players.
+We used logistic regression as a simple baseline because the outcome, first-round selection, is binary. The model includes Combine measurements and player position as potential predictors of selection, giving us a broad starting point for evaluating predictive performance before considering shrinkage methods. Holding the other predictors constant, a 0.1-second increase in 40-yard dash time was associated with an estimated 43% decrease in the odds of first-round selection (odds ratio $=0.57$, 95% CI: (0.5, 0.65)). The model excludes 5,174 players with missing Combine measurements, leaving 3,475 in the analysis. 
 
 ```{r}
 #| fig-show: hide
@@ -97,14 +100,9 @@ summary(baseline)
 exp(0.1 * confint(baseline, parm = "forty"))
 ```
 
-
-## Going beyond the baseline
-
-We wanted to make sure that we chose the best model possible, so we created three other potential models using the best subsets algorithm and picking the best models based on the AIC and BIC metrics. We selected the third model using the LASSO shrinkage method. 
-
 ### Finding a Better Model
 
-For the LASSO-selected refit, the listed predictors were refit using logistic regression.
+We wanted to make sure that we chose the best model possible, so we created three other potential models using the best subsets algorithm and picking the best models based on the AIC and BIC metrics. We selected the third model using the LASSO shrinkage method.
 
 $$
 \begin{aligned}
@@ -281,7 +279,8 @@ model_stats <- tibble::tibble(
 )
 ```
 
-We then compared the four models using cross-fold validation to select the best model for predictive ability. We selected the BIC model because it is by far the simplest model (only 4 predictors), but it does not sacrifice much predictive ability, the RMSE values are practically the same. 
+We then compared the four models using cross-fold validation to select the best model for predictive ability. We selected the BIC model because it is the simplest and its RMSE value is very similar to the other models.
+
 
 ```{r}
 comparison_table <- dplyr::left_join(model_stats, rmse_summary, by = "model")
@@ -424,7 +423,8 @@ test_new |>
     always_no = mean(first_round^2))
 ```
 
-The BIC model applies a single speed penalty across all positions, which assumes speed matters equally at every position. So, we grouped positions into three categories: skill, front seven/tight ends, and linemen. We also added a 40 x group interaction. The likelihood ratio test resulted in $\chi^2$ = 50.6 on 2 df, with a p-value less than 0.0001. With such a low p-value, we reject our null hypothesis and conclude that speed does change in importance by position. Holding weight, broad jump, and cone time constant, cutting 0.1 seconds off a skill player's 40-yard dash multiplies their first-round draft odds by 3.07 (95% CI: 2.43 to 3.92). For the front seven/tight ends, a player who runs 0.1 seconds faster has an estimated 1.97 times the odds of a first-round selection (95% CI: 1.66 to 2.35). For linemen, a player who runs 0.1 seconds faster has an estimated 1.34 times the odds of a first-round selection (95% CI: 1.18 to 1.51). Refer to @fig-speed for a visual on the importance of speed for all three groups of players.
+The BIC model assumes speed matters equally at every position. So, we grouped positions into three categories: skill, front seven/tight ends, and linemen. We also added a 40 x group interaction. The likelihood ratio test resulted in $\chi^2$ = 50.6 on 2 df, with a p-value less than 0.0001. With such a low p-value, we reject our null hypothesis and conclude that speed does change in importance by position. Holding weight, broad jump, and cone time constant, cutting 0.1 seconds off a skill player's 40-yard dash multiplies their first-round draft odds by 3.07 (95% CI: 2.43 to 3.92). A 0.1-second faster 40-yard dash was associated with 1.97 times the odds of first-round selection for front-seven players and tight ends (95% CI: 1.66–2.35), compared with 1.34 times the odds for linemen (95% CI: 1.18–1.51). @fig-speed shows the importance of speed for all three groups of players.
+
 
 ```{r}
 #| label: fig-speed
@@ -455,7 +455,8 @@ ggplot(plot_grid, aes(x = forty, y = prob, color = pos_group, linetype = pos_gro
   theme(legend.position = 'top')
 ```
 
-For our same-fold CV, both models were evaluated across randomly selected subsets of the data. Our resulting Brier scores were 0.0657 (interaction) and 0.0660 (BIC)--lower is better. Both models were then fit on old drafts (2000-2020), then applied to project future draft outcomes (2021-2025). The results were about the same for both models. The interaction model clarifies how speed's impact differs by position, but it does not improve out-of-sample predictions. Four of the model's eight highest-rated recent prospects went in round 1 (@tbl-recent). Our model's misses suggest that there are other factors beyond the Combine workouts to consider, like game film, medical history, interviews, and team needs. 
+On identical repeated five-fold splits, the interaction and BIC models had nearly identical Brier scores (0.0657 and 0.0660). They also performed similarly when trained on 2000–2020 drafts and evaluated on 2021–2025. The interaction clarifies how speed’s association varies by position but does not improve prediction. Only four of the eight highest-rated recent prospects went in round one (@tbl-recent), suggesting draft outcomes also depend on factors such as film, medical history, interviews, and team needs.
+
 
 ```{r}
 #| label: tbl-recent
@@ -521,7 +522,7 @@ flagged_cases$CookD <- combine_cook[flagged_idx]
 vif_val <- vif(best_bic_model)
 ```
 
-The marginal trend plots looked approximately monotone. The residual-versus-leverage plot flagged some influential observations, but none appeared concerning enough to exclude. The largest VIF was 5.8 for 40-yard dash time, indicating some collinearity; we retained the predictor but interpret its coefficient cautiously. We assume player records are independent because each observation represents a player. The BIC model had an in-sample AUC of 0.77, indicating moderate discrimination: it assigned a higher predicted probability to a randomly selected first-round pick than to a non-first-round player about 77% of the time. Because the ROC curve uses the data the model was fitted on, this may overstate performance on new players.
+The marginal trend plots looked approximately monotone. The residual-versus-leverage plot flagged some influential observations, but none appeared concerning enough to exclude. The largest VIF was 5.8 for 40-yard dash time, indicating some collinearity; we retained the predictor but interpret its coefficient cautiously. The BIC model had an in-sample AUC of 0.77, so it assigned a higher predicted probability to a randomly selected first-round pick than to a non-first-round player about 77% of the time.
 
 ```{r}
 #| fig-show: hide
@@ -709,13 +710,14 @@ stopifnot(
 )
 ```
 
-We verified the random forest by independently reproducing its out-of-bag Brier score of `r round(manual_brier, 5)` and comparing performance across identical validation splits. These findings support the simpler BIC model. However, limited random forest tuning and variable selection before cross-validation may favor logistic regression. Permutation importance also does not establish the direction or causality of relationships.
+We verified the random forest by independently reproducing its out-of-bag Brier score of `r round(manual_brier, 5)` and comparing performance across identical validation splits. However, limited random forest tuning and variable selection before cross-validation may favor logistic regression. Permutation importance also does not establish the direction or causality of relationships.
+
 
 Details are in the [AI-use record](ai-use.qmd).
 
 ## What this means
 
-**Answer the research question directly. Distinguish statistical evidence from practical importance, state the most consequential limitations, and suggest one sensible next step. Avoid causal claims unless the study design supports them.**
+Our results suggest that Combine measurements contain some information about first-round draft status. The BIC model retained weight, 40-yard-dash time, broad-jump distance, and cone time, and its in-sample AUC was 0.77. Our position-specific analysis suggested that speed was especially informative for skill players compared with linemen, front-seven players, and tight ends. These results show predictive associations, it does not necessarily show that Combine performance directly causes draft selection.
 
 ## Data and code
 
