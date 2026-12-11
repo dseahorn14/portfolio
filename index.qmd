@@ -19,7 +19,7 @@ This template suggests one way to tell the story. You may rename, combine, or re
 
 ## The question
 
-Every spring before the NFL Draft, top college prospects showcase their athleticism in physical drills at the NFL Combine. NFL front offices use their results to build their draft boards, reserving first-round picks for the best talent. Our goal is to test whether Combine drill results actually predict first-round draft status--and identify which results carry the most weight.
+Every spring before the NFL Draft, top college prospects showcase their athleticism in physical drills at the NFL Combine. NFL front offices use the results to build their draft boards, reserving first-round picks for the best talent. Our goal is to test whether Combine drill results actually predict first-round draft status--and identify which results carry the most weight.
 
 These findings matter to fans who follow prospects and teams that are deciding how much weight to put on certain drills. NFL teams spend millions on first-round picks, so understanding the utility of the Combine is useful. To start, we used a logistic regression on public Combine data spanning 2000-2025.
 

@@ -39,3 +39,5 @@ Our results support the simpler BIC model under the conditions evaluated. Future
 
 ## Other AI use, if any
 Outside of the required extension, ChatGPT served as a supplementary resource for coding questions, debugging, clarifying statistical interpretations, and refining the presentation and wording of our findings. Our group was responsible for evaluating the results and making the final analytical decisions.
+
+- **Evan Asplund**: I used Claude to brainstorm the position-interaction angle, troubleshoot R code (such as relevel() refits and cross-validation), get feedback on slide drafts, and spot the Jacob Harris draft-round error in nflverse. I chose the final modeling approach, wrote the code and prose myself, and verified all outputs and tables.
