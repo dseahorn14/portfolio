@@ -13,10 +13,6 @@ format:
 
 **Narrative word count:** Replace with a number from 750 to 1,000.
 
-::: {.callout-tip}
-This template suggests one way to tell the story. You may rename, combine, or reorder headings and add, remove, or move code chunks. Use plots, tables, selected model output, and prose in whatever combination best communicates your evidence. Keep every required part easy to find, use no more than four primary figures or tables, and delete this note and all bold prompts before submitting.
-:::
-
 ## The question
 
 Every spring before the NFL Draft, top college prospects showcase their athleticism in physical drills at the NFL Combine. NFL front offices use their results to build their draft boards, reserving first-round picks for the best talent. Our goal is to test whether Combine drill results actually predict first-round draft status--and identify which results carry the most weight.
@@ -29,7 +25,7 @@ Our data came from nflverse and was accessed via the nflreadr package. The data'
 
 ## What the baseline shows
 
-**Describe and justify a simple course-based baseline regression model. Interpret the result that best establishes the rest of the story, including its direction, magnitude, scale, and uncertainty. Explain one limitation or unresolved pattern that motivates deeper analysis.**
+We used logistic regression as a simple baseline because the outcome, first-round selection, is binary. The model includes Combine measurements and player position as potential predictors of selection, giving us a broad starting point for evaluating predictive performance before considering shrinkage methods. Holding the other predictors constant, a 0.1-second increase in 40-yard dash time was associated with an estimated 43% decrease in the odds of first-round selection (odds ratio $=0.57$, 95% CI: (0.5, 0.65)). The model excludes 5,174 players with missing Combine measurements, leaving 3,475 in the analysis. If missing measurements are related to player characteristics or draft prospects, the analyzed players may not represent all players, which could affect the estimates. This motivates checking how missing data and model predictions vary across players.
 
 ```{r}
 #| fig-show: hide
@@ -101,17 +97,14 @@ summary(baseline)
 exp(0.1 * confint(baseline, parm = "forty"))
 ```
 
-We used logistic regression as a simple baseline because the outcome, first-round selection, is binary. The model includes Combine measurements and player position as potential predictors of selection, giving us a broad starting point for evaluating predictive performance before considering shrinkage methods. Holding the other predictors constant, a 0.1-second increase in 40-yard dash time was associated with an estimated 43% decrease in the odds of first-round selection (odds ratio $=0.57$, 95% CI: (0.5, 0.65)). The model excludes 5,174 players with missing Combine measurements, leaving 3,475 in the analysis. If missing measurements are related to player characteristics or draft prospects, the analyzed players may not represent all players, which could affect the estimates. This motivates checking how missing data and model predictions vary across players.
 
 ## Going beyond the baseline
 
-**Use two STAT 330 method families. Give each part a descriptive heading that states the question or finding, not an assignment label. Explain why you chose each method, how you checked it, and what it adds to the answer.**
+We wanted to make sure that we chose the best model possible, so we created three other potential models using the best subsets algorithm and picking the best models based on the AIC and BIC metrics. We selected the third model using the LASSO shrinkage method. 
 
 ### Finding a Better Model
 
-**Present one method and its most useful evidence.**
-
-We compared the baseline model with models selected using AIC, BIC, and LASSO. For the LASSO-selected refit, the listed predictors were refit using logistic regression.
+For the LASSO-selected refit, the listed predictors were refit using logistic regression.
 
 $$
 \begin{aligned}
@@ -288,6 +281,8 @@ model_stats <- tibble::tibble(
 )
 ```
 
+We then compared the four models using cross-fold validation to select the best model for predictive ability. We selected the BIC model because it is by far the simplest model (only 4 predictors), but it does not sacrifice much predictive ability, the RMSE values are practically the same. 
+
 ```{r}
 comparison_table <- dplyr::left_join(model_stats, rmse_summary, by = "model")
 comparison_table |>
@@ -305,6 +300,7 @@ comparison_table |>
     caption = "Model comparison"
   )
 ```
+
 
 $$
 \begin{aligned}
@@ -476,8 +472,6 @@ test_new |>
 
 ### Diagnostics for Best Model
 
-**Present a method from a different family and its most useful evidence. Combine this with the preceding subsection if that creates a clearer story.**
-
 ```{r}
 #| fig-show: hide
 #| results: hide
@@ -527,7 +521,15 @@ flagged_cases$CookD <- combine_cook[flagged_idx]
 vif_val <- vif(best_bic_model)
 ```
 
+The marginal trend plots looked approximately monotone. The residual-versus-leverage plot flagged some influential observations, but none appeared concerning enough to exclude. The largest VIF was 5.8 for 40-yard dash time, indicating some collinearity; we retained the predictor but interpret its coefficient cautiously. We assume player records are independent because each observation represents a player. The BIC model had an in-sample AUC of 0.77, indicating moderate discrimination: it assigned a higher predicted probability to a randomly selected first-round pick than to a non-first-round player about 77% of the time. Because the ROC curve uses the data the model was fitted on, this may overstate performance on new players.
+
 ```{r}
+#| fig-show: hide
+#| results: hide
+#| code-fold: true
+#| warning: false
+#| message: false
+
 bic_probs <- predict(best_bic_model, newdata = model_data, type = "response")
 
 my_roc <- pROC::roc(
